@@ -125,6 +125,13 @@ div[data-testid="stTextInput"] input::placeholder {{
     opacity: 1 !important;
 }}
 
+/* Ampliar tamaño del modal (dialog) para que el cuadro ampliado se vea grande */
+div[data-testid="stDialog"] > div > div,
+div[role="dialog"] > div > div {{
+    max-width: 96vw !important;
+    width: 96vw !important;
+}}
+
 /* Títulos y textos dentro del modal (dialog) en blanco puro */
 div[data-testid="stDialog"],
 div[data-testid="stDialog"] > div,
@@ -178,14 +185,24 @@ div[role="dialog"] .matriz-emp-wrap * {{
     color: #0f172a !important;
 }}
 
-/* Mantener colores de flechas dentro del modal ampliado */
-div[data-testid="stDialog"] .flecha-sube,
-div[role="dialog"] .flecha-sube {{
-    color: #16a34a !important;
+/* Forzar colores verde y rojo en las flechas dentro y fuera del modal */
+span.flecha-sube,
+div[data-testid="stDialog"] span.flecha-sube,
+div[role="dialog"] span.flecha-sube {{
+    color: #15803d !important;
+    font-weight: 900 !important;
+    font-size: 14px !important;
+    margin-left: 4px !important;
+    line-height: 1 !important;
 }}
-div[data-testid="stDialog"] .flecha-baja,
-div[role="dialog"] .flecha-baja {{
-    color: #dc2626 !important;
+span.flecha-baja,
+div[data-testid="stDialog"] span.flecha-baja,
+div[role="dialog"] span.flecha-baja {{
+    color: #b91c1c !important;
+    font-weight: 900 !important;
+    font-size: 14px !important;
+    margin-left: 4px !important;
+    line-height: 1 !important;
 }}
 
 /* Tabla legible y completa dentro del modal de encuentros con barra de scroll visible */
@@ -558,14 +575,6 @@ button[kind="formSubmit"]:hover {{
 .tit-fb {{ color: #1e293b; font-weight: 800; font-size: 11.5px; margin-bottom: 2px; }}
 
 /* Matriz Mes x Campaña */
-.matriz-emp-header-row {{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 8px;
-    margin-bottom: 8px;
-}}
 .matriz-emp-titulo {{
     font-size: 15px;
     font-weight: 800;
@@ -582,7 +591,12 @@ button[kind="formSubmit"]:hover {{
     margin-bottom: 18px;
 }}
 .matriz-emp-wrap.ampliada {{
-    max-height: 58vh;
+    height: 62vh;
+    min-height: 440px;
+    max-height: 68vh;
+    overflow: scroll !important;
+    scrollbar-width: auto !important;
+    scrollbar-color: #64748b #e2e8f0 !important;
 }}
 table.matriz-emp {{
     width: 100%;
@@ -595,7 +609,9 @@ table.matriz-emp.ampliada {{
     width: max-content;
     min-width: 100%;
     table-layout: auto;
-    font-size: 12.5px;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
 }}
 table.matriz-emp th.th-mes {{
     background-color: #f1f5f9;
@@ -641,9 +657,37 @@ table.matriz-emp td {{
     font-size: 11.5px;
     white-space: nowrap;
 }}
-table.matriz-emp.ampliada td,
 table.matriz-emp.ampliada th {{
-    padding: 8px 10px;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    padding: 9px 12px;
+    border-right: 1px solid #cbd5e1;
+    border-bottom: 2px solid #94a3b8;
+    border-top: 1px solid #cbd5e1;
+}}
+table.matriz-emp.ampliada th.th-mes {{
+    left: 0;
+    z-index: 5;
+    background-color: #e2e8f0;
+    min-width: 130px;
+    border-right: 2px solid #94a3b8;
+}}
+table.matriz-emp.ampliada td {{
+    padding: 8px 12px;
+    font-size: 13px;
+    border-right: 1px solid #cbd5e1;
+    border-bottom: 1px solid #cbd5e1;
+}}
+table.matriz-emp.ampliada td.td-mes {{
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background-color: #f8fafc;
+    min-width: 130px;
+    border-right: 2px solid #94a3b8;
+    font-weight: 700;
+    padding-left: 10px;
 }}
 table.matriz-emp td.td-mes {{
     text-align: left;
@@ -668,22 +712,15 @@ table.matriz-emp tr.fila-total-camp td.td-etq-total {{
     line-height: 1.15;
     font-size: 10.5px;
 }}
+table.matriz-emp.ampliada tr.fila-total-camp td.td-etq-total {{
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    border-right: 2px solid #94a3b8;
+    font-size: 12px;
+}}
 table.matriz-emp tr.fila-total-camp td.td-vacio-final {{
     background-color: #ffffff;
-}}
-.flecha-sube {{
-    color: #16a34a;
-    font-weight: 900;
-    font-size: 13px;
-    margin-left: 3px;
-    line-height: 1;
-}}
-.flecha-baja {{
-    color: #dc2626;
-    font-weight: 900;
-    font-size: 13px;
-    margin-left: 3px;
-    line-height: 1;
 }}
 
 /* Cuadro único consolidado por campaña y período con barra horizontal */
@@ -1962,7 +1999,7 @@ def estilo_grafico(fig, titulo, eje_x=None, eje_y=None, es_porcentaje_y=False):
     return fig
 
 
-def render_matriz_empresa_html(base_emp, ampliada=False):
+def render_matriz_empresa_html(base_emp, ampliada=False, box_id="matriz_amp_scroll_box"):
     df_m = base_emp[base_emp["Mes"] != "Sin mes"].copy()
     if df_m.empty:
         st.info("No hay registros con mes válido para construir la matriz.")
@@ -2032,8 +2069,11 @@ def render_matriz_empresa_html(base_emp, ampliada=False):
     clase_wrap = "matriz-emp-wrap ampliada" if ampliada else "matriz-emp-wrap"
     clase_tbl = "matriz-emp ampliada" if ampliada else "matriz-emp"
 
+    if ampliada:
+        render_controles_scroll_contenedor(box_id, "mamp")
+
     st.markdown(
-        f'<div class="{clase_wrap}"><table class="{clase_tbl}">'
+        f'<div id="{box_id}" class="{clase_wrap}"><table class="{clase_tbl}">'
         f'<thead><tr>{"".join(headers_html)}</tr></thead>'
         f'<tbody>{"".join(filas_html)}</tbody>'
         f'</table></div>',
@@ -2063,7 +2103,7 @@ def mostrar_contenido_popup_matriz(df_base_emp, anios_disp_p, meses_disp_p, camp
         ases_sel=None, todas_ases_disp=ases_disp_p
     )
 
-    render_matriz_empresa_html(df_amp, ampliada=True)
+    render_matriz_empresa_html(df_amp, ampliada=True, box_id="matriz_amp_scroll_box")
 
     if st.button("Cerrar ampliación", key="btn_cerrar_matriz_ampliada"):
         st.session_state["matriz_ampliada_activa"] = False
@@ -2932,7 +2972,7 @@ elif seccion == "Vista por empresa":
             st.session_state["matriz_ampliada_activa"] = True
             st.session_state.pop("matriz_amp_firma_init", None)
 
-    render_matriz_empresa_html(base_emp, ampliada=False)
+    render_matriz_empresa_html(base_emp, ampliada=False, box_id="matriz_emp_scroll_box")
 
     if st.session_state.get("matriz_ampliada_activa"):
         popup_matriz_empresa(
