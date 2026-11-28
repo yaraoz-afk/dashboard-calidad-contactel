@@ -170,8 +170,22 @@ div[role="dialog"] [data-testid="stCaptionContainer"] * {{
 div[data-testid="stDialog"] .enc-modal-wrap,
 div[data-testid="stDialog"] .enc-modal-wrap *,
 div[role="dialog"] .enc-modal-wrap,
-div[role="dialog"] .enc-modal-wrap * {{
+div[role="dialog"] .enc-modal-wrap *,
+div[data-testid="stDialog"] .matriz-emp-wrap,
+div[data-testid="stDialog"] .matriz-emp-wrap *,
+div[role="dialog"] .matriz-emp-wrap,
+div[role="dialog"] .matriz-emp-wrap * {{
     color: #0f172a !important;
+}}
+
+/* Mantener colores de flechas dentro del modal ampliado */
+div[data-testid="stDialog"] .flecha-sube,
+div[role="dialog"] .flecha-sube {{
+    color: #16a34a !important;
+}}
+div[data-testid="stDialog"] .flecha-baja,
+div[role="dialog"] .flecha-baja {{
+    color: #dc2626 !important;
 }}
 
 /* Tabla legible y completa dentro del modal de encuentros con barra de scroll visible */
@@ -544,21 +558,31 @@ button[kind="formSubmit"]:hover {{
 .tit-fb {{ color: #1e293b; font-weight: 800; font-size: 11.5px; margin-bottom: 2px; }}
 
 /* Matriz Mes x Campaña */
+.matriz-emp-header-row {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 8px;
+    margin-bottom: 8px;
+}}
 .matriz-emp-titulo {{
     font-size: 15px;
     font-weight: 800;
     color: #1e293b;
-    margin-top: 8px;
-    margin-bottom: 8px;
     text-transform: uppercase;
+    margin: 0;
 }}
 .matriz-emp-wrap {{
     width: 100%;
-    overflow-x: auto;
+    overflow: auto;
     background: #ffffff;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
     margin-bottom: 18px;
+}}
+.matriz-emp-wrap.ampliada {{
+    max-height: 58vh;
 }}
 table.matriz-emp {{
     width: 100%;
@@ -566,6 +590,12 @@ table.matriz-emp {{
     border-collapse: collapse;
     font-size: 11.5px;
     color: #0f172a;
+}}
+table.matriz-emp.ampliada {{
+    width: max-content;
+    min-width: 100%;
+    table-layout: auto;
+    font-size: 12.5px;
 }}
 table.matriz-emp th.th-mes {{
     background-color: #f1f5f9;
@@ -596,7 +626,8 @@ table.matriz-emp th.th-prom {{
     text-align: center;
     padding: 6px 5px;
     border: 1px solid #94a3b8;
-    width: 92px;
+    width: 104px;
+    min-width: 96px;
     white-space: normal;
     line-height: 1.15;
 }}
@@ -609,6 +640,10 @@ table.matriz-emp td {{
     font-weight: 600;
     font-size: 11.5px;
     white-space: nowrap;
+}}
+table.matriz-emp.ampliada td,
+table.matriz-emp.ampliada th {{
+    padding: 8px 10px;
 }}
 table.matriz-emp td.td-mes {{
     text-align: left;
@@ -1065,6 +1100,7 @@ def exigir_clave_acceso():
                 st.session_state["acceso_autorizado"] = True
                 st.session_state["asesor_popup_activo"] = None
                 st.session_state["encuentro_popup_activo"] = None
+                st.session_state["matriz_ampliada_activa"] = False
                 st.rerun()
             else:
                 st.error("Contraseña incorrecta. Revisá e intentá de nuevo.")
@@ -1392,6 +1428,17 @@ def color_celda_calidad(valor):
     if v < 70.0:
         return "#fef3c7"
     return "#dcfce7"
+
+
+def html_flecha_variacion(actual_num, prev_num):
+    if prev_num is None or actual_num is None:
+        return ""
+    diff = round(float(actual_num), 2) - round(float(prev_num), 2)
+    if diff > 0:
+        return '<span class="flecha-sube" title="Subió respecto al período anterior">↑</span>'
+    if diff < 0:
+        return '<span class="flecha-baja" title="Bajó respecto al período anterior">↓</span>'
+    return ""
 
 
 def convertir_puntaje(valor):
@@ -1915,7 +1962,7 @@ def estilo_grafico(fig, titulo, eje_x=None, eje_y=None, es_porcentaje_y=False):
     return fig
 
 
-def render_matriz_empresa_html(base_emp):
+def render_matriz_empresa_html(base_emp, ampliada=False):
     df_m = base_emp[base_emp["Mes"] != "Sin mes"].copy()
     if df_m.empty:
         st.info("No hay registros con mes válido para construir la matriz.")
@@ -1933,8 +1980,8 @@ def render_matriz_empresa_html(base_emp):
         headers_html.append(f'<th class="th-camp">{camp}</th>')
     headers_html.append('<th class="th-prom">PROMEDIO<br>CALIDAD</th>')
 
-    # Guarda el último valor numérico por campaña para comparar mes a mes
     ultimo_val_camp = {camp: None for camp in campañas}
+    ultimo_val_prom = None
 
     filas_html = []
     for _, per in periodos_df.iterrows():
@@ -1953,16 +2000,7 @@ def render_matriz_empresa_html(base_emp):
                 vals_fila.append(val_num)
                 bg = color_celda_calidad(val_num)
                 texto_pct = fmt_pct_dec(val_num)
-
-                prev_num = ultimo_val_camp[camp]
-                flecha_html = ""
-                if prev_num is not None:
-                    diff = round(val_num, 2) - round(prev_num, 2)
-                    if diff > 0:
-                        flecha_html = '<span class="flecha-sube" title="Subió respecto al período anterior">↑</span>'
-                    elif diff < 0:
-                        flecha_html = '<span class="flecha-baja" title="Bajó respecto al período anterior">↓</span>'
-
+                flecha_html = html_flecha_variacion(val_num, ultimo_val_camp[camp])
                 ultimo_val_camp[camp] = val_num
                 celdas.append(
                     f'<td style="background-color:{bg};">{texto_pct}{flecha_html}</td>'
@@ -1971,8 +2009,13 @@ def render_matriz_empresa_html(base_emp):
                 celdas.append('<td style="background-color:#e2e8f0;"></td>')
 
         prom_fila = (sum(vals_fila) / len(vals_fila)) if vals_fila else None
-        prom_txt = fmt_pct_dec(prom_fila) if prom_fila is not None else "-"
-        celdas.append(f'<td class="td-prom-fila">{prom_txt}</td>')
+        if prom_fila is not None:
+            prom_txt = fmt_pct_dec(prom_fila)
+            flecha_prom = html_flecha_variacion(prom_fila, ultimo_val_prom)
+            ultimo_val_prom = prom_fila
+            celdas.append(f'<td class="td-prom-fila">{prom_txt}{flecha_prom}</td>')
+        else:
+            celdas.append('<td class="td-prom-fila">-</td>')
         filas_html.append(f"<tr>{''.join(celdas)}</tr>")
 
     celdas_total = ['<td class="td-etq-total">Promedio<br>Calidad por<br>campaña</td>']
@@ -1986,13 +2029,64 @@ def render_matriz_empresa_html(base_emp):
     celdas_total.append('<td class="td-vacio-final"></td>')
     filas_html.append(f'<tr class="fila-total-camp">{"".join(celdas_total)}</tr>')
 
+    clase_wrap = "matriz-emp-wrap ampliada" if ampliada else "matriz-emp-wrap"
+    clase_tbl = "matriz-emp ampliada" if ampliada else "matriz-emp"
+
     st.markdown(
-        f'<div class="matriz-emp-wrap"><table class="matriz-emp">'
+        f'<div class="{clase_wrap}"><table class="{clase_tbl}">'
         f'<thead><tr>{"".join(headers_html)}</tr></thead>'
         f'<tbody>{"".join(filas_html)}</tbody>'
         f'</table></div>',
         unsafe_allow_html=True
     )
+
+
+def mostrar_contenido_popup_matriz(df_base_emp, anios_disp_p, meses_disp_p, camp_disp_p, ases_disp_p,
+                                   init_anios, init_meses, init_camps):
+    firma_init = (tuple(init_anios), tuple(init_meses), tuple(init_camps))
+    if st.session_state.get("matriz_amp_firma_init") != firma_init:
+        st.session_state["matriz_amp_firma_init"] = firma_init
+        st.session_state["mamp_anio"] = list(init_anios)
+        st.session_state["mamp_mes"] = list(init_meses)
+        st.session_state["mamp_camp"] = list(init_camps)
+
+    f1, f2, f3 = st.columns(3)
+    with f1:
+        mamp_anios = st.multiselect("Año", options=anios_disp_p, key="mamp_anio")
+    with f2:
+        mamp_meses = st.multiselect("Mes", options=meses_disp_p, key="mamp_mes")
+    with f3:
+        mamp_camps = st.multiselect("Campaña", options=camp_disp_p, key="mamp_camp")
+
+    df_amp, _ = filtrar_registros(
+        df_base_emp, mamp_anios, mamp_meses, mamp_camps,
+        ases_sel=None, todas_ases_disp=ases_disp_p
+    )
+
+    render_matriz_empresa_html(df_amp, ampliada=True)
+
+    if st.button("Cerrar ampliación", key="btn_cerrar_matriz_ampliada"):
+        st.session_state["matriz_ampliada_activa"] = False
+        st.rerun()
+
+
+if hasattr(st, "dialog"):
+    @st.dialog("Matriz de calidad por mes y campaña (ampliada)", width="large")
+    def popup_matriz_empresa(df_base_emp, anios_disp_p, meses_disp_p, camp_disp_p, ases_disp_p,
+                             init_anios, init_meses, init_camps):
+        mostrar_contenido_popup_matriz(
+            df_base_emp, anios_disp_p, meses_disp_p, camp_disp_p, ases_disp_p,
+            init_anios, init_meses, init_camps
+        )
+else:
+    def popup_matriz_empresa(df_base_emp, anios_disp_p, meses_disp_p, camp_disp_p, ases_disp_p,
+                             init_anios, init_meses, init_camps):
+        with st.container(border=True):
+            st.markdown("### Matriz de calidad por mes y campaña (ampliada)")
+            mostrar_contenido_popup_matriz(
+                df_base_emp, anios_disp_p, meses_disp_p, camp_disp_p, ases_disp_p,
+                init_anios, init_meses, init_camps
+            )
 
 
 def render_cuadros_por_periodo_html(base_emp, camps_sel):
@@ -2629,6 +2723,7 @@ with st.sidebar:
         st.session_state["acceso_autorizado"] = False
         st.session_state["asesor_popup_activo"] = None
         st.session_state["encuentro_popup_activo"] = None
+        st.session_state["matriz_ampliada_activa"] = False
         st.rerun()
 
 # =====================================================
@@ -2829,8 +2924,27 @@ elif seccion == "Vista por empresa":
         st.warning("No hay registros a nivel empresa con los filtros seleccionados.")
         st.stop()
 
-    st.markdown('<div class="matriz-emp-titulo">Matriz de calidad por mes y campaña</div>', unsafe_allow_html=True)
-    render_matriz_empresa_html(base_emp)
+    col_mtit, col_mbtn = st.columns([5, 1.3])
+    with col_mtit:
+        st.markdown('<div class="matriz-emp-titulo">Matriz de calidad por mes y campaña</div>', unsafe_allow_html=True)
+    with col_mbtn:
+        if st.button("Ampliar cuadro", key="btn_ampliar_matriz_emp", use_container_width=True):
+            st.session_state["matriz_ampliada_activa"] = True
+            st.session_state.pop("matriz_amp_firma_init", None)
+
+    render_matriz_empresa_html(base_emp, ampliada=False)
+
+    if st.session_state.get("matriz_ampliada_activa"):
+        popup_matriz_empresa(
+            df,
+            años_disp,
+            meses_disp,
+            camp_disp,
+            ases_disp,
+            e_anios_sel if e_anios_sel else años_disp,
+            e_meses_sel if e_meses_sel else meses_disp,
+            e_camps_sel if e_camps_sel else camp_disp
+        )
 
     st.markdown("### Histórico por campaña y mes (Calidad %)")
     hist_emp_camp = base_emp[base_emp["Mes"] != "Sin mes"].groupby(["Año", "Mes", "Mes_orden", "Campaña"], as_index=False).agg(
