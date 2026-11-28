@@ -574,7 +574,7 @@ table.matriz-emp th.th-mes {{
     text-align: left;
     padding: 7px 6px;
     border: 1px solid #cbd5e1;
-    width: 96px;
+    width: 108px;
     white-space: nowrap;
 }}
 table.matriz-emp th.th-camp {{
@@ -584,6 +584,7 @@ table.matriz-emp th.th-camp {{
     text-align: center;
     padding: 6px 4px;
     border: 1px solid #cbd5e1;
+    min-width: 102px;
     white-space: normal;
     line-height: 1.15;
     overflow-wrap: break-word;
@@ -595,21 +596,19 @@ table.matriz-emp th.th-prom {{
     text-align: center;
     padding: 6px 5px;
     border: 1px solid #94a3b8;
-    width: 88px;
+    width: 92px;
     white-space: normal;
     line-height: 1.15;
 }}
 table.matriz-emp td {{
-    padding: 6px 4px;
+    padding: 6px 5px;
     border: 1px solid #cbd5e1;
     text-align: center;
     vertical-align: middle;
     color: #0f172a;
     font-weight: 600;
-    font-size: 11px;
+    font-size: 11.5px;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }}
 table.matriz-emp td.td-mes {{
     text-align: left;
@@ -636,6 +635,20 @@ table.matriz-emp tr.fila-total-camp td.td-etq-total {{
 }}
 table.matriz-emp tr.fila-total-camp td.td-vacio-final {{
     background-color: #ffffff;
+}}
+.flecha-sube {{
+    color: #16a34a;
+    font-weight: 900;
+    font-size: 13px;
+    margin-left: 3px;
+    line-height: 1;
+}}
+.flecha-baja {{
+    color: #dc2626;
+    font-weight: 900;
+    font-size: 13px;
+    margin-left: 3px;
+    line-height: 1;
 }}
 
 /* Cuadro único consolidado por campaña y período con barra horizontal */
@@ -1920,6 +1933,9 @@ def render_matriz_empresa_html(base_emp):
         headers_html.append(f'<th class="th-camp">{camp}</th>')
     headers_html.append('<th class="th-prom">PROMEDIO<br>CALIDAD</th>')
 
+    # Guarda el último valor numérico por campaña para comparar mes a mes
+    ultimo_val_camp = {camp: None for camp in campañas}
+
     filas_html = []
     for _, per in periodos_df.iterrows():
         anio_p = per["Año"]
@@ -1933,9 +1949,24 @@ def render_matriz_empresa_html(base_emp):
         for camp in campañas:
             val_c = sub_per[sub_per["Campaña"] == camp]["Puntaje final"].mean()
             if pd.notna(val_c):
-                vals_fila.append(float(val_c))
-                bg = color_celda_calidad(val_c)
-                celdas.append(f'<td style="background-color:{bg};">{fmt_pct_dec(val_c)}</td>')
+                val_num = float(val_c)
+                vals_fila.append(val_num)
+                bg = color_celda_calidad(val_num)
+                texto_pct = fmt_pct_dec(val_num)
+
+                prev_num = ultimo_val_camp[camp]
+                flecha_html = ""
+                if prev_num is not None:
+                    diff = round(val_num, 2) - round(prev_num, 2)
+                    if diff > 0:
+                        flecha_html = '<span class="flecha-sube" title="Subió respecto al período anterior">↑</span>'
+                    elif diff < 0:
+                        flecha_html = '<span class="flecha-baja" title="Bajó respecto al período anterior">↓</span>'
+
+                ultimo_val_camp[camp] = val_num
+                celdas.append(
+                    f'<td style="background-color:{bg};">{texto_pct}{flecha_html}</td>'
+                )
             else:
                 celdas.append('<td style="background-color:#e2e8f0;"></td>')
 
