@@ -2582,7 +2582,7 @@ def construir_deduccion_analitica_html(datos, contexto_label):
         return (
             f'<div class="deduccion-box">'
             f'<div class="deduccion-titulo">Deducción final — {contexto_label}</div>'
-            f'<div>No hay registros suficientes con los filtros actuales para elaborar una deducción.</div>'
+            f'<div>No hay registros suficientes con los filtros actuales para elaborar una deducción comercial.</div>'
             f'</div>'
         )
 
@@ -2600,53 +2600,138 @@ def construir_deduccion_analitica_html(datos, contexto_label):
         .mean()
         .sort_values("Puntaje final", ascending=False)
     )
-    mejor_ases_txt = ""
-    if not top_ases.empty:
-        mejor_ases_txt = f" Destaca <b>{formatear_nombre_recurso(top_ases.iloc[0]['Asesor'])}</b> ({fmt_pct(top_ases.iloc[0]['Puntaje final'])})."
+    res_camp = (
+        datos.groupby("Campaña", as_index=False)["Puntaje final"]
+        .mean()
+        .sort_values("Puntaje final", ascending=False)
+    )
 
-    if not mejores_ejes.empty:
-        ejes_pos_txt = " y ".join([f"<b>{r['Criterio']}</b> ({r['% Positivo']})" for _, r in mejores_ejes.iterrows()])
-        buenas_energias = (
-            f"<b>¡Muy buen impulso!</b> Sobre <b>{total_aud}</b> auditorías ({n_ases} asesor(es) / {n_camp} campaña(s)), "
-            f"el promedio general alcanza <b>{prom_gral}</b>, con fuerte tracción positiva en {ejes_pos_txt}.{mejor_ases_txt}"
-        )
-    else:
-        buenas_energias = (
-            f"<b>¡Buen avance!</b> Se analizan <b>{total_aud}</b> auditorías con un promedio general de <b>{prom_gral}</b>.{mejor_ases_txt}"
-        )
-
-    alertas = []
     top_crit = ejes[ejes["Estado"] == "Crítico"] if not ejes.empty else pd.DataFrame()
     top_mej = ejes[ejes["Estado"] == "A mejorar"] if not ejes.empty else pd.DataFrame()
-    if not top_crit.empty:
-        alertas.append(f"Criterio crítico principal: <b>{top_crit.iloc[0]['Criterio']}</b> ({top_crit.iloc[0]['% Crítico']} crítico).")
-    elif not top_mej.empty:
-        alertas.append(f"Aspecto a reforzar: <b>{top_mej.iloc[0]['Criterio']}</b> ({top_mej.iloc[0]['% Mejora']} en mejora).")
 
-    if len(top_ases) >= 2:
-        menor_a = top_ases.iloc[-1]
-        if float(menor_a["Puntaje final"]) < 70:
-            alertas.append(f"Menor promedio del filtro en <b>{formatear_nombre_recurso(menor_a['Asesor'])}</b> ({fmt_pct(menor_a['Puntaje final'])}).")
+    es_vista_empresa = "empresa" in contexto_label.lower()
 
-    res_camp = datos.groupby("Campaña", as_index=False)["Puntaje final"].mean().sort_values("Puntaje final", ascending=False)
-    if len(res_camp) >= 2:
-        menor_c = res_camp.iloc[-1]
-        alertas.append(f"Campaña con menor calidad en selección: <b>{menor_c['Campaña']}</b> ({fmt_pct(menor_c['Puntaje final'])}).")
+    if es_vista_empresa:
+        camp_lider_txt = ""
+        if not res_camp.empty:
+            c_top = res_camp.iloc[0]
+            camp_lider_txt = f" La campaña <b>{c_top['Campaña']}</b> marca el ritmo comercial más sólido (<b>{fmt_pct(c_top['Puntaje final'])}</b>)."
 
-    if not alertas:
-        alertas.append("Sin alertas críticas de puntaje o criterio en los registros filtrados.")
+        if not mejores_ejes.empty:
+            ejes_pos_txt = " y ".join(
+                [f"<b>{r['Criterio'].lower()}</b> ({r['% Positivo']})" for _, r in mejores_ejes.iterrows()]
+            )
+            buenas_energias = (
+                f"<b>Tracción comercial en llamada:</b> En <b>{total_aud}</b> gestiones auditadas "
+                f"({n_camp} campaña(s) y {n_ases} asesor(es)), la calidad comercial promedio es <b>{prom_gral}</b>, "
+                f"con buen desempeño en {ejes_pos_txt}.{camp_lider_txt}"
+            )
+        else:
+            buenas_energias = (
+                f"<b>Tracción comercial en llamada:</b> Sobre <b>{total_aud}</b> gestiones auditadas "
+                f"en {n_camp} campaña(s), el promedio general es <b>{prom_gral}</b>.{camp_lider_txt}"
+            )
 
-    alerta_html = "Alerta: " + " | ".join(alertas)
+        alertas_com = []
+        if not top_crit.empty:
+            c0 = top_crit.iloc[0]
+            alertas_com.append(
+                f"Fricción crítica en la dinámica telefónica: <b>{c0['Criterio'].lower()}</b> ({c0['% Crítico']} crítico), "
+                f"lo que frena la conversión o el avance al cierre."
+            )
+        elif not top_mej.empty:
+            m0 = top_mej.iloc[0]
+            alertas_com.append(
+                f"Oportunidad de ajuste en piso: <b>{m0['Criterio'].lower()}</b> ({m0['% Mejora']} en mejora) "
+                f"está restando efectividad comercial en las llamadas."
+            )
 
-    foco_rec = (
-        top_crit.iloc[0]["Criterio"] if not top_crit.empty
-        else (top_mej.iloc[0]["Criterio"] if not top_mej.empty else None)
-    )
-    rec_base = RECOMENDACIONES_CRITERIO.get(
-        foco_rec,
-        "Sostener calibración periódica, compartir buenas prácticas de los perfiles más altos y hacer seguimiento semanal."
-    )
-    rec_html = f"<b>Recomendación general:</b> {rec_base}"
+        if len(res_camp) >= 2:
+            c_low = res_camp.iloc[-1]
+            alertas_com.append(
+                f"Mayor desgaste comercial en <b>{c_low['Campaña']}</b> (<b>{fmt_pct(c_low['Puntaje final'])}</b>), "
+                f"donde conviene revisar argumentos de venta, objeciones y ritmo de contacto."
+            )
+
+        if not alertas_com:
+            alertas_com.append("Sin quiebres críticos en la gestión comercial de las campañas filtradas.")
+
+        alerta_html = "Fricción comercial / Alerta: " + " | ".join(alertas_com)
+
+        foco_rec = (
+            top_crit.iloc[0]["Criterio"] if not top_crit.empty
+            else (top_mej.iloc[0]["Criterio"] if not top_mej.empty else None)
+        )
+        rec_base = RECOMENDACIONES_CRITERIO.get(
+            foco_rec,
+            "Alinear discurso comercial y manejo de objeciones por campaña, calibrar guiones de apertura y cierre, "
+            "y reforzar los tramos donde se pierde el interés del cliente."
+        )
+        rec_html = (
+            f"<b>Estrategia comercial sugerida:</b> {rec_base} "
+            f"Priorizar roleplay de llamadas en campañas rezagadas y validar cierres antes de dar por cerrada la gestión."
+        )
+
+    else:
+        ases_lider_txt = ""
+        if not top_ases.empty:
+            a_top = top_ases.iloc[0]
+            ases_lider_txt = f" Mejor desempeño comercial en el filtro: <b>{formatear_nombre_recurso(a_top['Asesor'])}</b> (<b>{fmt_pct(a_top['Puntaje final'])}</b>)."
+
+        if not mejores_ejes.empty:
+            ejes_pos_txt = " y ".join(
+                [f"<b>{r['Criterio'].lower()}</b> ({r['% Positivo']})" for _, r in mejores_ejes.iterrows()]
+            )
+            buenas_energias = (
+                f"<b>Desempeño en gestión telefónica:</b> Sobre <b>{total_aud}</b> llamadas auditadas "
+                f"({n_ases} asesor(es)), el promedio es <b>{prom_gral}</b>, apoyado en {ejes_pos_txt}.{ases_lider_txt}"
+            )
+        else:
+            buenas_energias = (
+                f"<b>Desempeño en gestión telefónica:</b> Se registran <b>{total_aud}</b> llamadas auditadas "
+                f"con promedio de <b>{prom_gral}</b>.{ases_lider_txt}"
+            )
+
+        alertas_ases = []
+        if not top_crit.empty:
+            c0 = top_crit.iloc[0]
+            alertas_ases.append(
+                f"Cuello de botella en llamada: <b>{c0['Criterio'].lower()}</b> ({c0['% Crítico']} crítico), "
+                f"impactando el pase a cierre o la retención del cliente."
+            )
+        elif not top_mej.empty:
+            m0 = top_mej.iloc[0]
+            alertas_ases.append(
+                f"Ajuste comercial pendiente en <b>{m0['Criterio'].lower()}</b> ({m0['% Mejora']} en mejora) "
+                f"para sostener una venta más consultiva y fluida."
+            )
+
+        if len(top_ases) >= 2:
+            a_low = top_ases.iloc[-1]
+            if float(a_low["Puntaje final"]) < 70:
+                alertas_ases.append(
+                    f"<b>{formatear_nombre_recurso(a_low['Asesor'])}</b> presenta el promedio más bajo del filtro "
+                    f"(<b>{fmt_pct(a_low['Puntaje final'])}</b>), con margen para mejorar sondeo, rebatir objeciones y conducir al cierre."
+                )
+
+        if not alertas_ases:
+            alertas_ases.append("Sin desvíos críticos en la ejecución comercial de las llamadas filtradas.")
+
+        alerta_html = "Freno en llamada / Alerta: " + " | ".join(alertas_ases)
+
+        foco_rec = (
+            top_crit.iloc[0]["Criterio"] if not top_crit.empty
+            else (top_mej.iloc[0]["Criterio"] if not top_mej.empty else None)
+        )
+        rec_base = RECOMENDACIONES_CRITERIO.get(
+            foco_rec,
+            "Trabajar en la próxima tanda de llamadas el sondeo previo a la oferta, la respuesta firme ante objeciones "
+            "de precio/interés y la confirmación de acuerdos parciales hacia el cierre."
+        )
+        rec_html = (
+            f"<b>Plan comercial para próximas llamadas:</b> {rec_base} "
+            f"Enfocar devoluciones en casos reales de objeción y cierre para elevar tasa de efectividad."
+        )
 
     return (
         f'<div class="deduccion-box">'
