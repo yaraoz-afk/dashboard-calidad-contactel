@@ -3432,4 +3432,44 @@ else:
                         f'<div class="enc-contadores">'
                         f'<div class="enc-cnt-item"><div class="enc-cnt-num">{q_t}</div><div class="enc-cnt-lbl">Talleres</div></div>'
                         f'<div class="enc-cnt-item"><div class="enc-cnt-num">{q_d}</div><div class="enc-cnt-lbl">Devoluciones</div></div>'
-                        f'<div class="enc-cnt-item"><div class="enc-cnt-
+                        f'<div class="enc-cnt-item"><div class="enc-cnt-num">{q_t + q_d}</div><div class="enc-cnt-lbl">Total</div></div>'
+                        f'</div>'
+                        f'<div class="bloque-azul">'
+                        f'<div class="tit-azul">Análisis comercial</div>'
+                        f'<div>{ded_com}</div>'
+                        f'</div>'
+                        f'<div class="bloque-verde">'
+                        f'<div class="tit-verde">Análisis actitudinal</div>'
+                        f'<div>{ded_act}</div>'
+                        f'</div>'
+                        f'</div>',
+                        unsafe_allow_html=True
+                    )
+                    _, col_btn_c, _ = st.columns([2, 2.2, 2])
+                    with col_btn_c:
+                        st.markdown('<div class="btn-ver-aud-wrap">', unsafe_allow_html=True)
+                        if st.button("ver detalle", key=f"btn_ver_enc_{idx_inicio}_{col_idx}", use_container_width=True):
+                            st.session_state["encuentro_popup_activo"] = nom_asesor
+                        st.markdown('</div>', unsafe_allow_html=True)
+
+        enc_popup = st.session_state.get("encuentro_popup_activo")
+        if enc_popup and enc_popup in ases_en_filtro:
+            clave_pop = normalizar_clave(enc_popup)
+            popup_encuentros_asesor(
+                filt_t[filt_t["Asesor_key"] == clave_pop].copy(),
+                filt_d[filt_d["Asesor_key"] == clave_pop].copy(),
+                formatear_nombre_recurso(enc_popup)
+            )
+
+    st.markdown(construir_deduccion_encuentros_html(filt_t, filt_d), unsafe_allow_html=True)
+
+# =====================================================
+# PIE Y ACTUALIZACIÓN
+# =====================================================
+st.divider()
+st.caption("Calidad y Capacitación | Contactel | Actualización automática cada 5 minutos.")
+st.caption("La columna AC (Acción) está excluida del análisis y de las vistas.")
+
+if st.button("Actualizar datos ahora"):
+    st.cache_data.clear()
+    st.rerun()
