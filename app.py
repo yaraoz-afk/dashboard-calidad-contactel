@@ -2277,108 +2277,69 @@ def preparar_selector_asesor(key_asesor, key_firma, firma_actual, ases_opciones)
         st.session_state[key_firma] = firma_actual
 
 
-def _describir_criterio_con_porcentaje(row, modo):
+def _describir_criterio_limpio(row, modo):
     crit = row["Criterio"]
-    pct_prom = round(float(row.get("Pct_prom_num", 0.0)))
-    pct_pos = round(float(row.get("% Positivo_num", 0.0)))
-    pct_mej = round(float(row.get("% Mejora_num", 0.0)))
-    pct_crit = round(float(row.get("% Crítico_num", 0.0)))
+    pct_prom = float(row.get("Pct_prom_num", 0.0))
 
     if crit == "No realiza monólogo":
         if modo == "positivo":
-            return f"No cae en monólogos ({pct_pos}%)"
-        if pct_prom <= 25 or pct_crit >= 40:
-            return f"Sí realiza monólogo ({pct_prom}% de cumplimiento)"
-        return f"Riesgo de monólogo ({pct_prom}% de cumplimiento)"
+            return "Evita monólogos y da lugar al diálogo"
+        if pct_prom <= 25:
+            return "Sí realiza monólogo: cortar exposición y dar diálogo"
+        return "Tiende a hacer monólogo; sumar pausas e intercambio"
+
+    if crit in CRITERIOS_PROPUESTA_COMERCIAL:
+        if modo == "positivo":
+            return {
+                "Propuesta adaptada al cliente": "Adapta propuesta al cliente",
+                "Explica beneficios": "Explica beneficios con claridad",
+                "Usa ejemplos / comparaciones": "Usa ejemplos y comparaciones"
+            }[crit]
+        return {
+            "Propuesta adaptada al cliente": "Conocer al cliente y adaptar la propuesta",
+            "Explica beneficios": "Enfocarse en el producto y sus beneficios",
+            "Usa ejemplos / comparaciones": "Sumar ejemplos y comparaciones claras"
+        }[crit]
 
     if modo == "positivo":
-        etq_corta = {
-            "Genera conexión positiva y de confianza en presentación": "Conexión y confianza inicial",
-            "Explica motivo de llamada claramente": "Claridad del motivo de llamada",
-            "Explora necesidades reales": "Sondeo de necesidades reales",
-            "Escucha activa": "Escucha activa",
-            "Propuesta adaptada al cliente": "Propuesta adaptada al cliente",
-            "Explica beneficios": "Explicación de beneficios",
-            "Usa ejemplos / comparaciones": "Uso de ejemplos/comparaciones",
-            "Avanza hacia el cierre": "Avance al cierre",
-            "Identifica objeción real": "Identificación de objeción",
-            "Maneja objeciones": "Manejo de objeciones",
-            "Realiza cierres parciales": "Cierres parciales",
-            "Indica Valor a abonar": "Indicación del valor a abonar",
-            "Sin connotación de obligatoriedad": "Sin obligatoriedad",
-            "Realiza de forma correcta cierres legales": "Cierres legales",
+        return {
+            "Genera conexión positiva y de confianza en presentación": "Buena conexión y confianza inicial",
+            "Explica motivo de llamada claramente": "Motivo de llamada claro",
+            "Explora necesidades reales": "Buen sondeo de necesidades",
+            "Escucha activa": "Buena escucha activa",
+            "Avanza hacia el cierre": "Buen avance hacia el cierre",
+            "Identifica objeción real": "Detecta bien la objeción",
+            "Maneja objeciones": "Buen manejo de objeciones",
+            "Realiza cierres parciales": "Realiza cierres parciales",
+            "Indica Valor a abonar": "Informa bien el valor a abonar",
+            "Sin connotación de obligatoriedad": "Sin tono de obligatoriedad",
+            "Realiza de forma correcta cierres legales": "Cierres legales correctos",
             "Tono natural y entusiasta": "Tono natural y entusiasta",
-            "Evita frases robotizadas": "Evita frases robotizadas",
-            "Tuteo al cliente/Cortesía": "Trato y cortesía"
+            "Evita frases robotizadas": "Habla natural, sin sonar robotizado",
+            "Tuteo al cliente/Cortesía": "Buen trato y cortesía"
         }.get(crit, crit)
-        return f"{etq_corta} ({pct_pos}%)"
 
-    if modo == "critico":
-        etq_crit = {
-            "Propuesta adaptada al cliente": "Falta adaptar propuesta al cliente",
-            "Explica beneficios": "Baja explicación de beneficios",
-            "Usa ejemplos / comparaciones": "Falta de ejemplos/comparaciones",
-            "Explora necesidades reales": "Bajo sondeo de necesidades",
-            "Escucha activa": "Falla en escucha activa",
-            "Avanza hacia el cierre": "No avanza hacia el cierre",
-            "Identifica objeción real": "No detecta objeción real",
-            "Maneja objeciones": "Debilidad en manejo de objeciones",
-            "Realiza cierres parciales": "Falta de cierres parciales",
-            "Indica Valor a abonar": "Desvío al indicar valor a abonar",
-            "Sin connotación de obligatoriedad": "Tono con obligatoriedad",
-            "Realiza de forma correcta cierres legales": "Falla en cierres legales",
-            "Genera conexión positiva y de confianza en presentación": "Baja conexión inicial",
-            "Explica motivo de llamada claramente": "Motivo poco claro",
-            "Tono natural y entusiasta": "Tono poco natural/dinámico",
-            "Evita frases robotizadas": "Frases robotizadas",
-            "Tuteo al cliente/Cortesía": "Ajuste en cortesía/trato"
-        }.get(crit, crit)
-        ref_pct = pct_crit if pct_crit > 0 else (100 - pct_prom)
-        return f"{etq_crit} ({pct_prom}% log. / {ref_pct}% desvío)"
-
-    etq_mej = {
-        "Propuesta adaptada al cliente": "Ajustar propuesta a necesidad",
-        "Explica beneficios": "Profundizar beneficios",
-        "Usa ejemplos / comparaciones": "Sumar ejemplos/comparaciones",
-        "Explora necesidades reales": "Profundizar sondeo",
-        "Escucha activa": "Reforzar escucha activa",
-        "Avanza hacia el cierre": "Conducir mejor al cierre",
-        "Identifica objeción real": "Precisar objeción real",
-        "Maneja objeciones": "Afianzar manejo de objeciones",
-        "Realiza cierres parciales": "Validar cierres parciales",
-        "Indica Valor a abonar": "Precisar valor a abonar",
-        "Sin connotación de obligatoriedad": "Cuidar tono no obligatorio",
-        "Realiza de forma correcta cierres legales": "Revisar cierres legales",
-        "Genera conexión positiva y de confianza en presentación": "Fortalecer conexión inicial",
-        "Explica motivo de llamada claramente": "Aclarar motivo al inicio",
-        "Tono natural y entusiasta": "Mejorar tono/energía",
-        "Evita frases robotizadas": "Reducir rigidez/guion",
-        "Tuteo al cliente/Cortesía": "Sostener cortesía"
+    return {
+        "Genera conexión positiva y de confianza en presentación": "Mejorar conexión y confianza al inicio",
+        "Explica motivo de llamada claramente": "Aclarar el motivo de llamada desde el inicio",
+        "Explora necesidades reales": "Conocer mejor al cliente y sondear necesidades",
+        "Escucha activa": "No interrumpir y concentrarse en el cliente",
+        "Avanza hacia el cierre": "Conducir con más firmeza hacia el cierre",
+        "Identifica objeción real": "Detectar la objeción real y no irse por las ramas",
+        "Maneja objeciones": "Reforzar respuesta firme ante objeciones",
+        "Realiza cierres parciales": "Sumar cierres parciales durante la llamada",
+        "Indica Valor a abonar": "Aclarar bien el valor a abonar",
+        "Sin connotación de obligatoriedad": "Evitar sonar obligatorio o impositivo",
+        "Realiza de forma correcta cierres legales": "Completar bien los cierres legales",
+        "Tono natural y entusiasta": "Dar más naturalidad y energía al tono",
+        "Evita frases robotizadas": "Evitar frases rígidas o de memoria",
+        "Tuteo al cliente/Cortesía": "Sostener trato cercano y cordial"
     }.get(crit, crit)
-    ref_m = pct_mej if pct_mej > 0 else (100 - pct_prom)
-    return f"{etq_mej} ({pct_prom}% log. / {ref_m}% mejora)"
-
-
-def _resumen_deficit_comercial_propuesta(ejes_df):
-    """Detecta si los ítems comerciales de propuesta/beneficios/ejemplos están bajos."""
-    if ejes_df is None or ejes_df.empty:
-        return None
-    sub_prop = ejes_df[ejes_df["Criterio"].isin(CRITERIOS_PROPUESTA_COMERCIAL)]
-    if sub_prop.empty:
-        return None
-    bajos = sub_prop[sub_prop["Pct_prom_num"] < 60.0]
-    if len(bajos) >= 2 or (len(bajos) == 1 and float(bajos.iloc[0]["Pct_prom_num"]) <= 35.0):
-        detalles = [
-            f"{_describir_criterio_con_porcentaje(r, 'mejora')}"
-            for _, r in sub_prop.sort_values("Pct_prom_num").iterrows()
-        ]
-        return f"Déficit comercial en argumentación/oferta ({', '.join(detalles[:3])})"
-    return None
 
 
 def sintesis_comercial(ejes_df, modo):
     if ejes_df.empty:
-        return "Sin evaluaciones suficientes en el filtro actual."
+        return "Sin datos suficientes."
 
     if modo == "positivo":
         elegidos = ejes_df[ejes_df["% Positivo_num"] >= 70].sort_values(
@@ -2387,37 +2348,40 @@ def sintesis_comercial(ejes_df, modo):
         if elegidos.empty:
             elegidos = ejes_df.sort_values(["% Positivo_num", "Pct_prom_num"], ascending=[False, False]).head(1)
         if elegidos.empty or float(elegidos.iloc[0]["% Positivo_num"]) == 0:
-            return "Sin criterios con buen porcentaje en este filtro."
-        partes = [_describir_criterio_con_porcentaje(r, "positivo") for _, r in elegidos.iterrows()]
-        return "; ".join(partes)
+            return "Sin fortalezas marcadas en este período."
+        return ". ".join([_describir_criterio_limpio(r, "positivo") for _, r in elegidos.iterrows()]) + "."
 
     if modo == "critico":
         elegidos = ejes_df[
             (ejes_df["Estado"] == "Crítico") | (ejes_df["Pct_prom_num"] <= 25) | (ejes_df["% Crítico_num"] >= 35)
         ].sort_values(["Pct_prom_num", "% Crítico_num", "Descuento"], ascending=[True, False, False]).head(2)
         if elegidos.empty:
-            return "Sin desvíos críticos marcados en los porcentajes."
-        partes = [_describir_criterio_con_porcentaje(r, "critico") for _, r in elegidos.iterrows()]
-        return "; ".join(partes)
+            return "Sin puntos críticos marcados."
+        return ". ".join([_describir_criterio_limpio(r, "critico") for _, r in elegidos.iterrows()]) + "."
 
-    deficit_prop = _resumen_deficit_comercial_propuesta(ejes_df)
-    candidatos_mej = ejes_df[
+    sub_prop = ejes_df[ejes_df["Criterio"].isin(CRITERIOS_PROPUESTA_COMERCIAL)]
+    bajos_prop = sub_prop[sub_prop["Pct_prom_num"] < 60.0] if not sub_prop.empty else pd.DataFrame()
+
+    partes = []
+    if len(bajos_prop) >= 2:
+        partes.append("Déficit comercial: falta enfocar en el producto, conocer al cliente y sumar ejemplos/comparaciones")
+
+    candidatos = ejes_df[
         (ejes_df["Estado"] == "A mejorar") | ((ejes_df["Pct_prom_num"] > 25) & (ejes_df["Pct_prom_num"] < 80))
     ].sort_values(["Pct_prom_num", "% Mejora_num", "Descuento"], ascending=[True, False, False])
 
-    partes = []
-    if deficit_prop:
-        partes.append(deficit_prop)
-    for _, r in candidatos_mej.iterrows():
-        txt_m = _describir_criterio_con_porcentaje(r, "mejora")
-        if txt_m not in " | ".join(partes):
-            partes.append(txt_m)
+    for _, r in candidatos.iterrows():
+        if len(bajos_prop) >= 2 and r["Criterio"] in CRITERIOS_PROPUESTA_COMERCIAL:
+            continue
+        desc = _describir_criterio_limpio(r, "mejora")
+        if desc.lower() not in " ".join(partes).lower():
+            partes.append(desc)
         if len(partes) >= 2:
             break
 
     if not partes:
-        return "Sin puntos intermedios de mejora pendientes."
-    return "; ".join(partes)
+        return "Sin puntos de mejora adicionales."
+    return ". ".join(partes) + "."
 
 
 def _extraer_lineas_comentarios(sub_a):
@@ -2436,58 +2400,33 @@ def _extraer_lineas_comentarios(sub_a):
 
 
 def resumen_feedback_comercial_consolidado(sub_a, ejes_a):
-    prom_txt = fmt_pct(sub_a["Puntaje final"].mean())
-    n_aud = len(sub_a)
     comentarios = _extraer_lineas_comentarios(sub_a)
     corpus = " ".join([t for _, t in comentarios]).lower()
 
-    hallazgos_pct = []
+    sub_prop = ejes_a[ejes_a["Criterio"].isin(CRITERIOS_PROPUESTA_COMERCIAL)] if not ejes_a.empty else pd.DataFrame()
+    sin_base_comercial = not sub_prop.empty and (sub_prop["Pct_prom_num"] < 50.0).sum() >= 2
+
+    mono_bajo = False
     if not ejes_a.empty:
-        mono_rows = ejes_a[ejes_a["Criterio"] == "No realiza monólogo"]
-        if not mono_rows.empty and float(mono_rows.iloc[0]["Pct_prom_num"]) <= 40:
-            hallazgos_pct.append(
-                f"sí realiza monólogo ({round(float(mono_rows.iloc[0]['Pct_prom_num']))}% en 'No realiza monólogo')"
-            )
+        m_df = ejes_a[ejes_a["Criterio"] == "No realiza monólogo"]
+        if not m_df.empty and float(m_df.iloc[0]["Pct_prom_num"]) <= 40.0:
+            mono_bajo = True
 
-        deficit_prop = _resumen_deficit_comercial_propuesta(ejes_a)
-        if deficit_prop:
-            hallazgos_pct.append("falta de aspectos comerciales en propuesta/beneficios/ejemplos")
-
-        peores = ejes_a[ejes_a["Pct_prom_num"] < 50].sort_values("Pct_prom_num").head(2)
-        for _, r in peores.iterrows():
-            if r["Criterio"] != "No realiza monólogo" and len(hallazgos_pct) < 2:
-                hallazgos_pct.append(f"{r['Criterio'].lower()} en {round(float(r['Pct_prom_num']))}%")
-
-    focos_obs = []
-    if any(k in corpus for k in ["objec", "precio", "caro", "cuota", "rechaz", "no le interesa"]):
-        focos_obs.append("manejo de objeciones/precio")
-    if any(k in corpus for k in ["cierre", "cerrar", "oferta", "propuesta", "beneficio", "ejemplo"]):
-        focos_obs.append("argumentación y cierre")
-    if any(k in corpus for k in ["sondeo", "pregunta", "necesidad", "indag", "escuch", "interrump"]):
-        focos_obs.append("sondeo y escucha")
-    if any(k in corpus for k in ["mono", "habla solo", "lee", "robot", "tono", "ritmo", "legal", "valor"]):
-        focos_obs.append("dinámica del diálogo/estructura")
-
-    cita_breve = ""
+    if sin_base_comercial:
+        return "Falta base comercial: no logra defender el producto ni conectar con el cliente; requiere trabajo de raíz."
+    if mono_bajo:
+        return "Habla de más y corta poco: necesita soltar el guion, escuchar más y cerrar con foco."
+    if any(k in corpus for k in ["objec", "precio", "caro", "cuota", "rechaz"]):
+        return "Le cuesta sostener el valor frente a objeciones; hay que entrenar el cierre sin ceder."
+    if any(k in corpus for k in ["cierre", "cerrar", "oferta", "propuesta"]):
+        return "La llamada se diluye antes del cierre; falta ir directo al beneficio y pedir el cierre."
+    if any(k in corpus for k in ["sondeo", "pregunta", "necesidad", "indag", "escuch"]):
+        return "Sondea poco y se adelanta; primero hay que conocer qué busca el cliente."
     if comentarios:
-        _, prim_txt = comentarios[0]
-        cita_breve = prim_txt if len(prim_txt) <= 105 else prim_txt[:102].rstrip() + "..."
-
-    lineas = [f"<b>Promedio {prom_txt} ({n_aud} aud.):</b> "]
-    if hallazgos_pct:
-        lineas.append(f"Porcentajes marcan <b>{', '.join(hallazgos_pct[:2])}</b>. ")
-    else:
-        lineas.append("Sin caídas severas por ítem en los porcentajes. ")
-
-    if focos_obs:
-        lineas.append(f"Comentarios apuntan a <b>{', '.join(focos_obs[:2])}</b>. ")
-
-    if cita_breve:
-        lineas.append(f"<i>“{cita_breve}”</i>")
-    elif not hallazgos_pct and not focos_obs:
-        lineas.append("Sin observaciones ni puntos a trabajar cargados en el Sheet.")
-
-    return "".join(lineas)
+        _, txt = comentarios[0]
+        corto = txt if len(txt) <= 85 else txt[:82].rstrip() + "..."
+        return f"Foco directo: {corto}"
+    return "Sin observaciones cargadas; mantener consistencia en cada llamada."
 
 
 def construir_cuadro_comparativo(filtrado_ases, meses_activos):
@@ -2522,16 +2461,19 @@ def construir_cuadro_comparativo(filtrado_ases, meses_activos):
             fila["Brecha / Tendencia"] = "Sin datos"
 
         focos = []
-        deficit_prop = _resumen_deficit_comercial_propuesta(ejes_a)
-        if deficit_prop:
-            focos.append(deficit_prop)
+        sub_prop = ejes_a[ejes_a["Criterio"].isin(CRITERIOS_PROPUESTA_COMERCIAL)] if not ejes_a.empty else pd.DataFrame()
+        if not sub_prop.empty and (sub_prop["Pct_prom_num"] < 60.0).sum() >= 2:
+            focos.append("Déficit comercial: enfocar en el producto, conocer al cliente y sumar ejemplos/comparaciones")
+
         if not ejes_a.empty:
             for _, r in ejes_a.iterrows():
-                etq = _describir_criterio_con_porcentaje(r, "critico" if r["Estado"] == "Crítico" else "mejora")
-                if etq not in " | ".join(focos):
-                    focos.append(etq)
                 if len(focos) >= 2:
                     break
+                if r["Criterio"] in CRITERIOS_PROPUESTA_COMERCIAL and any("déficit comercial" in x.lower() for x in focos):
+                    continue
+                etq = _describir_criterio_limpio(r, "critico" if r["Estado"] == "Crítico" else "mejora")
+                if etq.lower() not in " ".join(focos).lower():
+                    focos.append(etq)
 
         comentarios = _extraer_lineas_comentarios(sub_a)
         if comentarios:
@@ -2789,7 +2731,7 @@ def construir_deduccion_analitica_html(datos, contexto_label):
 
         if not mejores_ejes.empty:
             ejes_pos_txt = " y ".join(
-                [f"<b>{_describir_criterio_con_porcentaje(r, 'positivo')}</b>" for _, r in mejores_ejes.iterrows()]
+                [f"<b>{_describir_criterio_limpio(r, 'positivo').lower()}</b> ({r['% Positivo']})" for _, r in mejores_ejes.iterrows()]
             )
             buenas_energias = (
                 f"<b>Tracción comercial en llamada:</b> En <b>{total_aud}</b> gestiones auditadas "
@@ -2806,18 +2748,18 @@ def construir_deduccion_analitica_html(datos, contexto_label):
         if not top_crit.empty:
             c0 = top_crit.iloc[0]
             alertas_com.append(
-                f"Fricción en llamada según porcentajes: <b>{_describir_criterio_con_porcentaje(c0, 'critico')}</b>."
+                f"Fricción en llamada: <b>{_describir_criterio_limpio(c0, 'critico')}</b>"
             )
         elif not top_mej.empty:
             m0 = top_mej.iloc[0]
             alertas_com.append(
-                f"Ajuste en piso según porcentajes: <b>{_describir_criterio_con_porcentaje(m0, 'mejora')}</b>."
+                f"Ajuste en piso: <b>{_describir_criterio_limpio(m0, 'mejora')}</b>"
             )
 
         if len(res_camp) >= 2:
             c_low = res_camp.iloc[-1]
             alertas_com.append(
-                f"Menor rendimiento en <b>{c_low['Campaña']}</b> (<b>{fmt_pct(c_low['Puntaje final'])}</b>)."
+                f"Menor rendimiento en <b>{c_low['Campaña']}</b> (<b>{fmt_pct(c_low['Puntaje final'])}</b>)"
             )
 
         if not alertas_com:
@@ -2847,33 +2789,31 @@ def construir_deduccion_analitica_html(datos, contexto_label):
 
         if not mejores_ejes.empty:
             ejes_pos_txt = " y ".join(
-                [f"<b>{_describir_criterio_con_porcentaje(r, 'positivo')}</b>" for _, r in mejores_ejes.iterrows()]
+                [f"<b>{_describir_criterio_limpio(r, 'positivo').lower()}</b> ({r['% Positivo']})" for _, r in mejores_ejes.iterrows()]
             )
             buenas_energias = (
-                f"<b>Desempeño según porcentajes auditados:</b> Sobre <b>{total_aud}</b> llamadas "
+                f"<b>Desempeño según auditorías:</b> Sobre <b>{total_aud}</b> llamadas "
                 f"({n_ases} asesor(es)), el promedio es <b>{prom_gral}</b>, con mayor cumplimiento en {ejes_pos_txt}.{ases_lider_txt}"
             )
         else:
             buenas_energias = (
-                f"<b>Desempeño según porcentajes auditados:</b> Se registran <b>{total_aud}</b> llamadas "
+                f"<b>Desempeño según auditorías:</b> Se registran <b>{total_aud}</b> llamadas "
                 f"con promedio de <b>{prom_gral}</b>.{ases_lider_txt}"
             )
 
         alertas_ases = []
         if not top_crit.empty:
             c0 = top_crit.iloc[0]
-            alertas_ases.append(
-                f"Porcentajes críticos: <b>{_describir_criterio_con_porcentaje(c0, 'critico')}</b>."
-            )
+            alertas_ases.append(f"Crítico: <b>{_describir_criterio_limpio(c0, 'critico')}</b>")
         elif not top_mej.empty:
             m0 = top_mej.iloc[0]
-            alertas_ases.append(
-                f"Porcentajes a trabajar: <b>{_describir_criterio_con_porcentaje(m0, 'mejora')}</b>."
-            )
+            alertas_ases.append(f"A trabajar: <b>{_describir_criterio_limpio(m0, 'mejora')}</b>")
 
-        deficit_prop = _resumen_deficit_comercial_propuesta(ejes)
-        if deficit_prop and deficit_prop not in " ".join(alertas_ases):
-            alertas_ases.append(f"<b>{deficit_prop}</b>.")
+        sub_prop = ejes[ejes["Criterio"].isin(CRITERIOS_PROPUESTA_COMERCIAL)] if not ejes.empty else pd.DataFrame()
+        if not sub_prop.empty and (sub_prop["Pct_prom_num"] < 60.0).sum() >= 2:
+            deficit_txt = "Déficit comercial en propuesta, beneficios y ejemplos/comparaciones"
+            if deficit_txt.lower() not in " ".join(alertas_ases).lower():
+                alertas_ases.append(f"<b>{deficit_txt}</b>")
 
         if comentarios:
             focos_c = []
@@ -2884,12 +2824,12 @@ def construir_deduccion_analitica_html(datos, contexto_label):
             if any(k in corpus_obs for k in ["sondeo", "pregunta", "necesidad", "escuch"]):
                 focos_c.append("sondeo/escucha")
             if focos_c:
-                alertas_ases.append(f"Comentarios refuerzan foco en <b>{', '.join(focos_c[:2])}</b>.")
+                alertas_ases.append(f"Observaciones refuerzan foco en <b>{', '.join(focos_c[:2])}</b>")
 
         if not alertas_ases:
             alertas_ases.append("Sin desvíos críticos en la ejecución comercial de las llamadas filtradas.")
 
-        alerta_html = "Diagnóstico por porcentajes y comentarios: " + " | ".join(alertas_ases)
+        alerta_html = "Diagnóstico y alertas: " + " | ".join(alertas_ases)
 
         foco_rec = (
             top_crit.iloc[0]["Criterio"] if not top_crit.empty
@@ -2902,7 +2842,7 @@ def construir_deduccion_analitica_html(datos, contexto_label):
         )
         rec_html = (
             f"<b>Plan comercial para próximas llamadas:</b> {rec_base} "
-            f"Enfocar devoluciones en los criterios con menor porcentaje real y en los puntos a trabajar registrados."
+            f"Enfocar devoluciones en lo crítico y en los puntos a trabajar registrados."
         )
 
     return (
@@ -3254,7 +3194,7 @@ elif seccion == "Vista por asesor":
                     f'<div>{criticos_txt}</div>'
                     f'</div>'
                     f'<div class="bloque-feedback">'
-                    f'<div class="tit-fb">FEEDBACK / OBSERVACIONES:</div>'
+                    f'<div class="tit-fb">FEEDBACK:</div>'
                     f'<div>{fb_txt}</div>'
                     f'</div>'
                     f'</div>',
