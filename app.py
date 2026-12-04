@@ -2834,9 +2834,9 @@ with st.sidebar:
     seccion = st.radio(
         "Seleccionar vista:",
         options=[
-            "Vista por asesor",
-            "Detalle por auditoria",
             "Vista por empresa",
+            "Detalle por auditoria",
+            "Vista por asesor",
             "Encuentros"
         ],
         index=0,
@@ -2852,9 +2852,153 @@ with st.sidebar:
         st.rerun()
 
 # =====================================================
-# VISTA 1: VISTA POR ASESOR
+# VISTA 1: VISTA POR EMPRESA
 # =====================================================
-if seccion == "Vista por asesor":
+if seccion == "Vista por empresa":
+    st.subheader("Vista por empresa")
+
+    fe1, fe2, fe3 = st.columns(3)
+    with fe1:
+        e_anios_sel = st.multiselect("Año", options=años_disp, default=años_disp, key="ve_anio")
+    with fe2:
+        e_meses_sel = st.multiselect("Mes", options=meses_disp, default=meses_disp, key="ve_mes")
+    with fe3:
+        e_camps_sel = st.multiselect("Campaña", options=camp_disp, default=camp_disp, key="ve_camp")
+
+    base_emp, _ = filtrar_registros(
+        df, e_anios_sel, e_meses_sel, e_camps_sel, ases_sel=None,
+        todas_ases_disp=ases_disp
+    )
+
+    sin_filtros_emp = (
+        set(e_anios_sel) == set(años_disp)
+        and set(e_meses_sel) == set(meses_disp)
+        and set(e_camps_sel) == set(camp_disp)
+    )
+    total_aud_emp = len(df) if sin_filtros_emp else len(base_emp)
+
+    e1, e2, e3, e4 = st.columns(4)
+    e1.metric("Calidad empresa", fmt_pct(base_emp["Puntaje final"].mean()))
+    e2.metric("Auditorías", total_aud_emp, delta=f"Total Sheet: {len(df)}")
+    e3.metric("Campañas", base_emp["Campaña"].nunique(), delta=f"Total Sheet: {df['Campaña'].nunique()}")
+    e4.metric("Asesores", base_emp["Asesor"].nunique(), delta=f"Total Sheet: {df['Asesor'].nunique()}")
+
+    if base_emp.empty:
+        st.warning("No hay registros a nivel empresa con los filtros seleccionados.")
+        st.stop()
+
+    col_mtit, col_mbtn = st.columns([5, 1.3])
+    with col_mtit:
+        st.markdown('<div class="matriz-emp-titulo">Matriz de calidad por mes y campaña</div>', unsafe_allow_html=True)
+    with col_mbtn:
+        if st.button("Ampliar cuadro", key="btn_ampliar_matriz_emp", use_container_width=True):
+            st.session_state["matriz_ampliada_activa"] = True
+            st.session_state.pop("matriz_amp_firma_init", None)
+
+    render_matriz_empresa_html(base_emp, ampliada=False, box_id="matriz_emp_scroll_box")
+
+    if st.session_state.get("matriz_ampliada_activa"):
+        popup_matriz_empresa(
+            df,
+            años_disp,
+            meses_disp,
+            camp_disp,
+            ases_disp,
+            e_anios_sel if e_anios_sel else años_disp,
+            e_meses_sel if e_meses_sel else meses_disp,
+            e_camps_sel if e_camps_sel else camp_disp
+        )
+
+    st.markdown("### Histórico por campaña y mes (Calidad %)")
+    hist_emp_camp = base_emp[base_emp["Mes"] != "Sin mes"].groupby(["Año", "Mes", "Mes_orden", "Campaña"], as_index=False).agg(
+        Auditorías=("Puntaje final", "count"),
+        Calidad_num=("Puntaje final", "mean")
+    ).sort_values(["Año", "Mes_orden", "Campaña"])
+
+    if not hist_emp_camp.empty:
+        hist_emp_camp["Calidad"] = hist_emp_camp["Calidad_num"].apply(fmt_pct)
+        fig_ec = px.bar(
+            hist_emp_camp,
+            x="Mes",
+            y="Calidad_num",
+            color="Campaña",
+            barmode="group",
+            custom_data=["Campaña", "Mes", "Calidad", "Auditorías"],
+            labels={"Mes": "Mes", "Calidad_num": "Calidad (%)"}
+        )
+        fig_ec.update_traces(
+            hovertemplate=(
+                "<b>%{customdata[0]}</b><br>"
+                "Mes: %{customdata[1]}<br>"
+                "Calidad: <b>%{customdata[2]}</b><br>"
+                "Auditorías: %{customdata[3]}"
+                "<extra></extra>"
+            )
+        )
+        st.plotly_chart(
+            estilo_grafico(fig_ec, "Campaña y mes — Porcentaje de calidad", "Mes", "Calidad", es_porcentaje_y=True),
+            use_container_width=True
+        )
+
+    st.markdown("### Cuadro de auditorías y puntuación por campaña")
+    render_cuadros_por_periodo_html(base_emp, e_camps_sel)
+
+    st.markdown(construir_deduccion_analitica_html(base_emp, "Vista por empresa"), unsafe_allow_html=True)
+
+# =====================================================
+# VISTA 2: DETALLE POR AUDITORIA
+# =====================================================
+elif seccion == "Detalle por auditoria":
+    st.subheader("Detalle por auditoria")
+
+    fd1, fd2, fd3, fd4 = st.columns(4)
+    with fd1:
+        d_anios_sel = st.multiselect("Año", options=años_disp, default=años_disp, key="da_anio")
+    with fd2:
+        d_meses_sel = st.multiselect("Mes", options=meses_disp, default=meses_disp, key="da_mes")
+    with fd3:
+        d_camps_sel = st.multiselect("Campaña", options=camp_disp, default=camp_disp, key="da_camp")
+
+    _, ases_opciones_d = filtrar_registros(
+        df, d_anios_sel, d_meses_sel, d_camps_sel, ases_sel=None,
+        todas_ases_disp=ases_disp
+    )
+    firma_d = (
+        tuple(d_anios_sel or []),
+        tuple(d_meses_sel or []),
+        tuple(normalizar_clave_campana(c) for c in (d_camps_sel or []))
+    )
+    preparar_selector_asesor("da_ases", "da_firma_filtro", firma_d, ases_opciones_d)
+
+    with fd4:
+        d_ases_sel = st.multiselect("Asesor", options=ases_opciones_d, key="da_ases")
+
+    filtrado_det, _ = filtrar_registros(
+        df, d_anios_sel, d_meses_sel, d_camps_sel, ases_sel=d_ases_sel,
+        todas_ases_disp=ases_disp
+    )
+
+    if filtrado_det.empty:
+        st.warning("No hay auditorías con los filtros seleccionados.")
+        st.stop()
+
+    df_det_items = construir_df_detalle_items(filtrado_det)
+    render_detalle_auditoria_pdf_html(df_det_items)
+
+    csv = df_det_items.to_csv(index=False, sep=";", encoding="utf-8-sig")
+    st.download_button(
+        "Descargar detalle por auditoría en CSV",
+        data=csv,
+        file_name="detalle_por_auditoria_contactel.csv",
+        mime="text/csv"
+    )
+
+    st.markdown(construir_deduccion_analitica_html(filtrado_det, "Detalle por auditoria"), unsafe_allow_html=True)
+
+# =====================================================
+# VISTA 3: VISTA POR ASESOR
+# =====================================================
+elif seccion == "Vista por asesor":
     st.subheader("Vista por asesor")
 
     f1, f2, f3, f4 = st.columns(4)
@@ -2962,150 +3106,6 @@ if seccion == "Vista por asesor":
     render_tabla_completa_html(cuadro_comp)
 
     st.markdown(construir_deduccion_analitica_html(filtrado_ases, "Vista por asesor"), unsafe_allow_html=True)
-
-# =====================================================
-# VISTA 2: DETALLE POR AUDITORIA
-# =====================================================
-elif seccion == "Detalle por auditoria":
-    st.subheader("Detalle por auditoria")
-
-    fd1, fd2, fd3, fd4 = st.columns(4)
-    with fd1:
-        d_anios_sel = st.multiselect("Año", options=años_disp, default=años_disp, key="da_anio")
-    with fd2:
-        d_meses_sel = st.multiselect("Mes", options=meses_disp, default=meses_disp, key="da_mes")
-    with fd3:
-        d_camps_sel = st.multiselect("Campaña", options=camp_disp, default=camp_disp, key="da_camp")
-
-    _, ases_opciones_d = filtrar_registros(
-        df, d_anios_sel, d_meses_sel, d_camps_sel, ases_sel=None,
-        todas_ases_disp=ases_disp
-    )
-    firma_d = (
-        tuple(d_anios_sel or []),
-        tuple(d_meses_sel or []),
-        tuple(normalizar_clave_campana(c) for c in (d_camps_sel or []))
-    )
-    preparar_selector_asesor("da_ases", "da_firma_filtro", firma_d, ases_opciones_d)
-
-    with fd4:
-        d_ases_sel = st.multiselect("Asesor", options=ases_opciones_d, key="da_ases")
-
-    filtrado_det, _ = filtrar_registros(
-        df, d_anios_sel, d_meses_sel, d_camps_sel, ases_sel=d_ases_sel,
-        todas_ases_disp=ases_disp
-    )
-
-    if filtrado_det.empty:
-        st.warning("No hay auditorías con los filtros seleccionados.")
-        st.stop()
-
-    df_det_items = construir_df_detalle_items(filtrado_det)
-    render_detalle_auditoria_pdf_html(df_det_items)
-
-    csv = df_det_items.to_csv(index=False, sep=";", encoding="utf-8-sig")
-    st.download_button(
-        "Descargar detalle por auditoría en CSV",
-        data=csv,
-        file_name="detalle_por_auditoria_contactel.csv",
-        mime="text/csv"
-    )
-
-    st.markdown(construir_deduccion_analitica_html(filtrado_det, "Detalle por auditoria"), unsafe_allow_html=True)
-
-# =====================================================
-# VISTA 3: VISTA POR EMPRESA
-# =====================================================
-elif seccion == "Vista por empresa":
-    st.subheader("Vista por empresa")
-
-    fe1, fe2, fe3 = st.columns(3)
-    with fe1:
-        e_anios_sel = st.multiselect("Año", options=años_disp, default=años_disp, key="ve_anio")
-    with fe2:
-        e_meses_sel = st.multiselect("Mes", options=meses_disp, default=meses_disp, key="ve_mes")
-    with fe3:
-        e_camps_sel = st.multiselect("Campaña", options=camp_disp, default=camp_disp, key="ve_camp")
-
-    base_emp, _ = filtrar_registros(
-        df, e_anios_sel, e_meses_sel, e_camps_sel, ases_sel=None,
-        todas_ases_disp=ases_disp
-    )
-
-    sin_filtros_emp = (
-        set(e_anios_sel) == set(años_disp)
-        and set(e_meses_sel) == set(meses_disp)
-        and set(e_camps_sel) == set(camp_disp)
-    )
-    total_aud_emp = len(df) if sin_filtros_emp else len(base_emp)
-
-    e1, e2, e3, e4 = st.columns(4)
-    e1.metric("Calidad empresa", fmt_pct(base_emp["Puntaje final"].mean()))
-    e2.metric("Auditorías", total_aud_emp, delta=f"Total Sheet: {len(df)}")
-    e3.metric("Campañas", base_emp["Campaña"].nunique(), delta=f"Total Sheet: {df['Campaña'].nunique()}")
-    e4.metric("Asesores", base_emp["Asesor"].nunique(), delta=f"Total Sheet: {df['Asesor'].nunique()}")
-
-    if base_emp.empty:
-        st.warning("No hay registros a nivel empresa con los filtros seleccionados.")
-        st.stop()
-
-    col_mtit, col_mbtn = st.columns([5, 1.3])
-    with col_mtit:
-        st.markdown('<div class="matriz-emp-titulo">Matriz de calidad por mes y campaña</div>', unsafe_allow_html=True)
-    with col_mbtn:
-        if st.button("Ampliar cuadro", key="btn_ampliar_matriz_emp", use_container_width=True):
-            st.session_state["matriz_ampliada_activa"] = True
-            st.session_state.pop("matriz_amp_firma_init", None)
-
-    render_matriz_empresa_html(base_emp, ampliada=False, box_id="matriz_emp_scroll_box")
-
-    if st.session_state.get("matriz_ampliada_activa"):
-        popup_matriz_empresa(
-            df,
-            años_disp,
-            meses_disp,
-            camp_disp,
-            ases_disp,
-            e_anios_sel if e_anios_sel else años_disp,
-            e_meses_sel if e_meses_sel else meses_disp,
-            e_camps_sel if e_camps_sel else camp_disp
-        )
-
-    st.markdown("### Histórico por campaña y mes (Calidad %)")
-    hist_emp_camp = base_emp[base_emp["Mes"] != "Sin mes"].groupby(["Año", "Mes", "Mes_orden", "Campaña"], as_index=False).agg(
-        Auditorías=("Puntaje final", "count"),
-        Calidad_num=("Puntaje final", "mean")
-    ).sort_values(["Año", "Mes_orden", "Campaña"])
-
-    if not hist_emp_camp.empty:
-        hist_emp_camp["Calidad"] = hist_emp_camp["Calidad_num"].apply(fmt_pct)
-        fig_ec = px.bar(
-            hist_emp_camp,
-            x="Mes",
-            y="Calidad_num",
-            color="Campaña",
-            barmode="group",
-            custom_data=["Campaña", "Mes", "Calidad", "Auditorías"],
-            labels={"Mes": "Mes", "Calidad_num": "Calidad (%)"}
-        )
-        fig_ec.update_traces(
-            hovertemplate=(
-                "<b>%{customdata[0]}</b><br>"
-                "Mes: %{customdata[1]}<br>"
-                "Calidad: <b>%{customdata[2]}</b><br>"
-                "Auditorías: %{customdata[3]}"
-                "<extra></extra>"
-            )
-        )
-        st.plotly_chart(
-            estilo_grafico(fig_ec, "Campaña y mes — Porcentaje de calidad", "Mes", "Calidad", es_porcentaje_y=True),
-            use_container_width=True
-        )
-
-    st.markdown("### Cuadro de auditorías y puntuación por campaña")
-    render_cuadros_por_periodo_html(base_emp, e_camps_sel)
-
-    st.markdown(construir_deduccion_analitica_html(base_emp, "Vista por empresa"), unsafe_allow_html=True)
 
 # =====================================================
 # VISTA 4: ENCUENTROS (TALLERES + DEVOLUCIONES)
